@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#120a22">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Keepwatch: Spot the Scam</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+html,body{margin:0;height:100%;background:#0a0614;color:#f6eeda;font-family:"Courier New",ui-monospace,monospace;font-weight:700;overscroll-behavior:none;touch-action:manipulation}
+#app{position:relative;margin:0 auto;max-width:480px;height:100dvh;overflow:hidden;background:linear-gradient(#17102e,#241640 55%,#1b2a3a);}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) 16px max(14px,env(safe-area-inset-bottom))}
+.screen.on{display:flex}
+canvas.pix{image-rendering:pixelated;image-rendering:crisp-edges}
+h1{font-size:30px;letter-spacing:3px;text-align:center;margin:6px 0 0;color:#ffd978;text-shadow:3px 3px 0 #1b0f2c}
+.sub{text-align:center;color:#cbb8ff;font-size:14px;letter-spacing:1px;margin:4px 0 8px}
+.btn{display:block;width:100%;padding:16px;border:0;border-radius:10px;font:inherit;font-size:20px;letter-spacing:2px;color:#1b0f2c;background:#ffd978;box-shadow:0 5px 0 #a8802a;margin:10px 0;cursor:pointer}
+.btn:active{transform:translateY(4px);box-shadow:0 1px 0 #a8802a}
+.btn.alt{background:#3b2d63;color:#f6eeda;box-shadow:0 5px 0 #1d1436}
+.btn.alt:active{box-shadow:0 1px 0 #1d1436}
+.btn.green{background:#6cdc92;box-shadow:0 5px 0 #2d7f4a}
+.btn.red{background:#ff7c8c;box-shadow:0 5px 0 #a33445}
+.btn.small{font-size:14px;padding:10px;margin:6px 0}
+#title .scene{flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+#title canvas{width:100%;max-height:100%;object-fit:contain}
+.lvl{display:flex;align-items:center;gap:12px;background:#2b1f4a;border:3px solid #4a3a7c;border-radius:10px;padding:12px;margin:8px 0;cursor:pointer}
+.lvl.locked{opacity:.45;cursor:default}
+.lvl .n{width:42px;height:42px;border-radius:8px;background:#ffd978;color:#1b0f2c;display:flex;align-items:center;justify-content:center;font-size:22px}
+.lvl .t{flex:1}.lvl .t b{display:block;font-size:17px}.lvl .t span{font-size:12px;color:#cbb8ff}
+.stars{color:#ffd978;letter-spacing:2px;font-size:18px}
+.hud{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px}
+.hearts{font-size:22px;letter-spacing:2px}
+.bar{height:12px;border-radius:6px;background:#2b1f4a;overflow:hidden;margin:8px 0;border:2px solid #4a3a7c}
+.bar i{display:block;height:100%;background:#6cdc92;width:100%;transition:background .2s}
+.stage{flex:1;position:relative;min-height:0;display:flex;align-items:center;justify-content:center}
+.card{position:absolute;left:0;right:0;margin:auto;max-height:100%;background:#f4ecd6;color:#2a1c3c;border-radius:12px;border:4px solid #1b0f2c;box-shadow:0 8px 0 rgba(0,0,0,.35);padding:14px;font-size:15px;line-height:1.35;touch-action:none;overflow:auto;transition:transform .25s}
+.card .tag{display:inline-block;background:#3b2d63;color:#f6eeda;font-size:11px;padding:3px 8px;border-radius:5px;letter-spacing:1px;margin-bottom:8px}
+.card .row{margin:5px 0;word-break:break-word}
+.card .k{color:#7a6a96;font-size:12px}
+.card .addr{font-size:13px;color:#4b3a66}
+.card .subj{font-size:17px;margin:6px 0;color:#1b0f2c}
+.card .linkbox{margin-top:8px;padding:8px;background:#e1d6f2;border-radius:6px;font-size:13px;word-break:break-all;color:#2b4bd0;text-decoration:underline}
+.card .attach{margin-top:8px;padding:8px;background:#fff2c2;border-radius:6px;font-size:13px}
+.card.sms{background:#dbe9ff}
+.card.sms .bubble{background:#fff;border-radius:14px 14px 14px 2px;padding:12px;margin-top:6px}
+.card.link .urlbar{background:#fff;border:3px solid #2a1c3c;border-radius:20px;padding:12px;font-size:16px;word-break:break-all;margin-top:10px}
+.card.alert{background:#fff0f0;border-color:#8a1f2f}
+.card.alert .title{font-size:18px;color:#8a1f2f;margin:4px 0}
+.hl{outline:3px solid #ff3d5a;outline-offset:2px;border-radius:4px;animation:pulse .7s infinite alternate}
+@keyframes pulse{to{outline-color:#ffd978}}
+.stamp{position:absolute;top:18px;padding:4px 12px;border:4px solid;border-radius:8px;font-size:26px;opacity:0;transform:rotate(-12deg);letter-spacing:2px;pointer-events:none}
+.stamp.a{right:12px;color:#2d9f5c;border-color:#2d9f5c}
+.stamp.b{left:12px;color:#d3314a;border-color:#d3314a;transform:rotate(12deg)}
+.ctrl{display:flex;gap:12px}.ctrl .btn{margin:6px 0}
+.mini{display:flex;gap:8px}.mini .btn{flex:1}
+#fb{position:absolute;left:12px;right:12px;bottom:12px;padding:14px;border-radius:12px;border:4px solid #1b0f2c;display:none;z-index:5;box-shadow:0 6px 0 rgba(0,0,0,.4)}
+#fb.ok{background:#bff0cf;color:#12432a}#fb.no{background:#ffc9d1;color:#5a1020}
+#fb h3{margin:0 0 6px;font-size:20px}#fb p{margin:0 0 10px;font-size:14px;line-height:1.35}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.big{font-size:56px;margin:8px 0;color:#ffd978;letter-spacing:6px}
+.panel{background:#2b1f4a;border:3px solid #4a3a7c;border-radius:12px;padding:14px;margin:10px 0;font-size:14px;line-height:1.4;text-align:left}
+.top{display:flex;justify-content:space-between;align-items:center}
+.icon{background:#3b2d63;border:0;color:#f6eeda;border-radius:8px;padding:8px 12px;font:inherit;font-size:14px}
+.shake{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="title" class="screen on">
+    <h1>KEEPWATCH</h1>
+    <div class="sub">SPOT THE SCAM</div>
+    <div class="scene"><canvas id="tc" class="pix" width="160" height="200"></canvas></div>
+    <button class="btn" id="play">PLAY</button>
+    <div class="mini"><button class="btn alt small" id="how">HOW TO PLAY</button><button class="btn alt small" id="snd">SOUND: ON</button></div>
+  </section>
+
+  <section id="menu" class="screen">
+    <div class="top"><button class="icon" id="menuBack">BACK</button><span id="totalStars" class="stars"></span></div>
+    <h1 style="font-size:24px">CHOOSE A TOWER</h1>
+    <div id="levels" style="overflow:auto;flex:1"></div>
+  </section>
+
+  <section id="how-s" class="screen">
+    <h1 style="font-size:24px">HOW TO PLAY</h1>
+    <div class="panel">Messages arrive at the castle gate. You are the Warden.<br><br>
+      <b style="color:#6cdc92">ALLOW</b> real messages (swipe right).<br>
+      <b style="color:#ff7c8c">BLOCK</b> scams (swipe left).<br><br>
+      Read the sender, the link and the pressure. Beat the timer. Three mistakes and the castle falls.<br><br>
+      Use <b style="color:#ffd978">HINT</b> if you are stuck (3 per level). Every answer teaches you why.</div>
+    <button class="btn" id="howBack">GOT IT</button>
+  </section>
+
+  <section id="game" class="screen">
+    <div class="hud"><button class="icon" id="quit">MENU</button><span id="lvlName"></span><span class="hearts" id="hearts"></span></div>
+    <div class="hud" style="margin-top:6px"><span>SCORE <b id="score">0</b></span><span id="combo"></span><span id="prog"></span></div>
+    <div class="bar"><i id="timer"></i></div>
+    <div class="stage" id="stage"></div>
+    <div class="ctrl">
+      <button class="btn red" id="bBlock">BLOCK</button>
+      <button class="btn green" id="bAllow">ALLOW</button>
+    </div>
+    <button class="btn alt small" id="hint">HINT (3)</button>
+    <div id="fb"><h3 id="fbT"></h3><p id="fbP"></p><button class="btn small" id="fbNext">NEXT</button></div>
+  </section>
+
+  <section id="result" class="screen">
+    <div class="center">
+      <div id="rTitle" style="font-size:26px;color:#ffd978"></div>
+      <div class="big" id="rStars"></div>
+      <div id="rScore" style="font-size:18px"></div>
+      <div class="panel" id="rTip" style="width:100%"></div>
+    </div>
+    <button class="btn" id="rNext">NEXT TOWER</button>
+    <button class="btn alt" id="rRetry">TRY AGAIN</button>
+    <button class="btn alt small" id="rMenu">MENU</button>
+  </section>
+</div>
+<script src="data.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+let save={stars:{},best:{},sound:true};
+try{const s=JSON.parse(localStorage.getItem('kw_spot_v1')||'null');if(s)save=Object.assign(save,s);}catch(e){}
+function persist(){try{localStorage.setItem('kw_spot_v1',JSON.stringify(save));}catch(e){}}
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));}
+/* ---------- sound ---------- */
+let AC=null;
+function tone(f,d,type,vol,when){if(!save.sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const t=AC.currentTime+(when||0);const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=f;g.gain.setValueAtTime(vol||0.06,t);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d);}catch(e){}}
+const sfx={good(){tone(660,.12);tone(880,.18,'square',.06,.1);},bad(){tone(160,.35,'sawtooth',.07);tone(120,.4,'sawtooth',.06,.12);},win(){[523,659,784,1047].forEach((f,i)=>tone(f,.25,'triangle',.08,i*.11));},lose(){[330,262,196,131].forEach((f,i)=>tone(f,.3,'sawtooth',.06,i*.18));},tick(){tone(900,.04,'square',.03);}};
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms);}catch(e){}}
+/* ---------- pixel sprites ---------- */
+const PAL={'.':null,k:'#1b0f2c',s:'#f1c39a',h:'#7a4a2a',g:'#3fbf6a',G:'#237a45',y:'#ffd978',p:'#7a3fc4',P:'#4a237a',w:'#ffffff',r:'#ff4d6d',b:'#5a4a7a',c:'#8a7aaa',o:'#ff9a3c',d:'#2a2040'};
+const WARDEN=['....hhhh....','...hhhhhh...','...hssssh...','...skskss...','...ssssss...','..gggggggg..','.gggggggggg.','.gGggyyggGg.','.gGggggggGg.','.gGggggggGg.','.gggggggggg.','.gGGggggGGg.','..GG....GG..','..kk....kk..'];
+const PHISHER=['....pppp....','...pppppp...','..ppPPPPpp..','..pPPyPPyP..','..pPPPPPPp..','..pppPPppp..','.pppppppppp.','.pPpppppppP.','.pPppppppPp.','.pPpppppppP.','.pppppppppp.','.pPPppppPPp.','..PP....PP..','..kk....kk..'];
+function spr(rows,sc,flip){const c=document.createElement('canvas');c.width=rows[0].length;c.height=rows.length;const x=c.getContext('2d');rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const col=PAL[r[flip?r.length-1-i:i]];if(col){x.fillStyle=col;x.fillRect(i,j,1,1);}}});c.className='pix';c.style.width=c.width*sc+'px';return c;}
+function drawTitle(){
+  const c=$('tc'),x=c.getContext('2d');x.imageSmoothingEnabled=false;
+  const g=x.createLinearGradient(0,0,0,200);g.addColorStop(0,'#120a22');g.addColorStop(1,'#35265e');x.fillStyle=g;x.fillRect(0,0,160,200);
+  for(let i=0;i<40;i++){x.fillStyle=i%5?'#cbb8ff':'#fff';x.fillRect((i*37)%160,(i*53)%90,1,1);}
+  x.fillStyle='#f6eeda';x.fillRect(122,16,10,10);x.fillStyle='#120a22';x.fillRect(126,14,8,8);
+  // castle
+  x.fillStyle='#4a4470';x.fillRect(30,70,100,80);
+  [[20,50,24,100],[116,50,24,100]].forEach(t=>{x.fillStyle='#5a5486';x.fillRect(t[0],t[1],t[2],t[3]);for(let i=0;i<4;i++){x.fillRect(t[0]+i*6,t[1]-5,4,5);}x.fillStyle='#ffd978';x.fillRect(t[0]+10,t[1]+16,4,8);});
+  for(let i=0;i<10;i++){x.fillStyle='#4a4470';x.fillRect(30+i*10,64,6,6);}
+  x.fillStyle='#120a22';x.fillRect(68,100,24,50);x.fillRect(72,94,16,8);
+  x.fillStyle='#ffd978';[[40,86],[56,86],[96,86],[112,86]].forEach(p=>x.fillRect(p[0],p[1],4,6));
+  x.fillStyle='#6a5a3a';x.fillRect(62,150,36,6);
+  x.fillStyle='#1d2a3a';x.fillRect(0,156,160,12);x.fillStyle='#2b4a6a';for(let i=0;i<20;i++)x.fillRect(i*9,160,5,1);
+  x.fillStyle='#1c3a2a';x.fillRect(0,168,160,32);
+  // torches
+  x.fillStyle='#ff9a3c';x.fillRect(60,114,3,4);x.fillRect(97,114,3,4);x.fillStyle='#ffd978';x.fillRect(61,112,1,2);x.fillRect(98,112,1,2);
+  // characters
+  const W=spr(WARDEN,1),P=spr(PHISHER,1,true);
+  x.drawImage(W,76,172);x.drawImage(P,24,176);
+  x.fillStyle='#ffd978';x.fillRect(90,184,3,4);
+}
+/* ---------- game ---------- */
+const G={};
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function totalStars(){return Object.values(save.stars).reduce((a,b)=>a+b,0);}
+function buildMenu(){
+  $('totalStars').textContent='STARS '+totalStars()+'/15';
+  const box=$('levels');box.innerHTML='';
+  LEVELS.forEach((L,i)=>{
+    const unlocked=i===0||(save.stars[LEVELS[i-1].id]||0)>0;
+    const d=document.createElement('div');d.className='lvl'+(unlocked?'':' locked');
+    const st=save.stars[L.id]||0;
+    d.innerHTML='<div class="n">'+L.id+'</div><div class="t"><b>'+L.name+'</b><span>'+L.sub+(save.best[L.id]?' &middot; best '+save.best[L.id]:'')+'</span></div><div class="stars">'+(unlocked?'★'.repeat(st)+'☆'.repeat(3-st):'LOCKED')+'</div>';
+    if(unlocked)d.onclick=()=>startLevel(L.id);
+    box.appendChild(d);
+  });
+}
+function startLevel(id){
+  const L=LEVELS.find(l=>l.id===id);
+  let cards=L.mixed?shuffle([].concat(...LEVELS.filter(l=>l.cards).map(l=>l.cards))).slice(0,L.mixed):shuffle(L.cards);
+  Object.assign(G,{L,cards,i:0,lives:3,score:0,combo:0,best:0,mistakes:0,hints:3,locked:false,t:0,tmax:L.time,paused:false});
+  $('lvlName').textContent='TOWER '+L.id;$('hint').textContent='HINT (3)';
+  show('game');nextCard();
+}
+function renderHearts(){$('hearts').textContent='♥'.repeat(G.lives)+'♡'.repeat(3-G.lives);}
+function el(h){const d=document.createElement('div');d.innerHTML=h;return d.firstChild;}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function cardHTML(c){
+  let h='';
+  if(c.kind==='email'){
+    h='<div class="tag">EMAIL</div><div class="row" data-f="from"><span class="k">From</span> '+esc(c.from)+'</div><div class="row addr" data-f="addr">&lt;'+esc(c.addr)+'&gt;</div><div class="subj" data-f="subj">'+esc(c.subj)+'</div><div class="row" data-f="body">'+esc(c.body)+'</div>'
+     +(c.attach?'<div class="attach" data-f="body">📎 '+esc(c.attach)+'</div>':'')+(c.link?'<div class="linkbox" data-f="link">'+esc(c.link)+'</div>':'');
+  }else if(c.kind==='sms'){
+    h='<div class="tag">TEXT MESSAGE</div><div class="row" data-f="from"><span class="k">From</span> '+esc(c.from)+'</div><div class="bubble" data-f="body">'+esc(c.body)+'</div>';
+  }else if(c.kind==='link'){
+    h='<div class="tag">LINK</div><div class="row" data-f="from"><span class="k">Found in</span> '+esc(c.from)+'</div><div class="urlbar" data-f="url">'+esc(c.url)+'</div>';
+  }else{
+    h='<div class="tag">'+esc(c.from.toUpperCase())+'</div><div class="title" data-f="title">'+esc(c.title)+'</div><div class="row" data-f="body">'+esc(c.body)+'</div>';
+  }
+  return h+'<div class="stamp a">ALLOW</div><div class="stamp b">BLOCK</div>';
+}
+function nextCard(){
+  const stage=$('stage');stage.innerHTML='';$('fb').style.display='none';
+  if(G.i>=G.cards.length){return finish(true);}
+  const c=G.cards[G.i];G.cur=c;renderHearts();
+  $('score').textContent=G.score;$('combo').textContent=G.combo>1?'COMBO x'+Math.min(G.combo,5):'';$('prog').textContent=(G.i+1)+'/'+G.cards.length;
+  const d=document.createElement('div');d.className='card '+c.kind;d.innerHTML=cardHTML(c);stage.appendChild(d);G.el=d;
+  bindSwipe(d);G.t=G.tmax;G.locked=false;G.paused=false;
+}
+function bindSwipe(d){
+  let sx=0,dx=0,drag=false;
+  d.onpointerdown=e=>{if(G.locked)return;drag=true;sx=e.clientX;dx=0;d.style.transition='none';try{d.setPointerCapture(e.pointerId);}catch(_){}};
+  d.onpointermove=e=>{if(!drag)return;dx=e.clientX-sx;d.style.transform='translateX('+dx+'px) rotate('+dx/18+'deg)';d.querySelector('.stamp.a').style.opacity=Math.max(0,Math.min(1,dx/90));d.querySelector('.stamp.b').style.opacity=Math.max(0,Math.min(1,-dx/90));};
+  const up=()=>{if(!drag)return;drag=false;d.style.transition='transform .25s';if(Math.abs(dx)>90){decide(dx>0);}else{d.style.transform='';d.querySelectorAll('.stamp').forEach(s=>s.style.opacity=0);}};
+  d.onpointerup=up;d.onpointercancel=up;
+}
+function decide(allow,timeout){
+  if(G.locked)return;G.locked=true;
+  const c=G.cur,right=timeout?false:(allow===!c.scam);
+  if(G.el&&!timeout){G.el.style.transition='transform .3s,opacity .3s';G.el.style.transform='translateX('+(allow?420:-420)+'px) rotate('+(allow?20:-20)+'deg)';G.el.style.opacity=.0;}
+  const fb=$('fb');fb.className=right?'ok':'no';fb.style.display='block';
+  let verdict=c.scam?'SCAM!':'LEGIT';
+  if(right){G.combo++;const mult=Math.min(G.combo,5);const bonus=Math.round(G.t/G.tmax*50);G.score+=100*mult+bonus;sfx.good();buzz(20);$('fbT').textContent='✔ CORRECT: '+verdict;}
+  else{G.combo=0;G.lives--;G.mistakes++;sfx.bad();buzz([60,40,60]);$('app').classList.add('shake');setTimeout(()=>$('app').classList.remove('shake'),320);$('fbT').textContent=(timeout?'⏱ TOO SLOW: ':'✘ WRONG: ')+verdict;}
+  $('fbP').textContent=c.why;$('score').textContent=G.score;renderHearts();
+  $('fbNext').textContent=G.lives<=0?'CONTINUE':'NEXT';
+}
+function finish(won){
+  const L=G.L;let stars=0;
+  if(won){stars=G.mistakes===0?3:G.mistakes===1?2:1;}
+  if(won){save.stars[L.id]=Math.max(save.stars[L.id]||0,stars);save.best[L.id]=Math.max(save.best[L.id]||0,G.score);persist();sfx.win();}else sfx.lose();
+  $('rTitle').textContent=won?'TOWER DEFENDED!':'THE CASTLE FELL...';
+  $('rStars').textContent=won?'★'.repeat(stars)+'☆'.repeat(3-stars):'✘';
+  $('rScore').textContent='Score '+G.score+(won?'':'  ·  Try again, Warden!');
+  $('rTip').innerHTML='<span style="color:#ffd978">WARDEN TIP</span><br>'+esc(L.tip);
+  const idx=LEVELS.indexOf(L);
+  $('rNext').style.display=(won&&idx<LEVELS.length-1)?'block':'none';
+  $('rNext').onclick=()=>startLevel(LEVELS[idx+1].id);
+  $('rRetry').onclick=()=>startLevel(L.id);
+  show('result');
+}
+$('fbNext').onclick=()=>{if(G.lives<=0)return finish(false);G.i++;nextCard();};
+$('bAllow').onclick=()=>decide(true);$('bBlock').onclick=()=>decide(false);
+$('hint').onclick=()=>{
+  if(G.locked||G.hints<=0||!G.cur)return;G.hints--;$('hint').textContent='HINT ('+G.hints+')';
+  const f=G.el.querySelector('[data-f="'+G.cur.tell+'"]')||G.el.querySelector('[data-f]');if(f)f.classList.add('hl');
+};
+$('quit').onclick=()=>{G.locked=true;buildMenu();show('menu');};
+$('play').onclick=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();AC.resume&&AC.resume();}catch(e){}buildMenu();show('menu');};
+$('menuBack').onclick=()=>show('title');
+$('rMenu').onclick=()=>{buildMenu();show('menu');};
+$('how').onclick=()=>show('how-s');$('howBack').onclick=()=>show('title');
+$('snd').onclick=()=>{save.sound=!save.sound;persist();$('snd').textContent='SOUND: '+(save.sound?'ON':'OFF');};
+$('snd').textContent='SOUND: '+(save.sound?'ON':'OFF');
+/* timer */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  if($('game').classList.contains('on')&&!G.locked&&G.cur){
+    G.t-=dt;const k=Math.max(0,G.t/G.tmax);const b=$('timer');b.style.width=(k*100)+'%';b.style.background=k>.5?'#6cdc92':k>.25?'#ffd978':'#ff7c8c';
+    if(G.t<=0){decide(false,true);}
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+drawTitle();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js').catch(()=>{});}
+})();
+</script>
+</body>
+</html>
