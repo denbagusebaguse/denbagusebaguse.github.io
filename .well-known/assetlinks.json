@@ -1,1 +1,8 @@
-
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.keepwatch.spotthescam",
+        "sha256_cert_fingerprints": ["57:9F:B0:88:68:D3:91:31:D3:83:19:CF:63:53:CA:7F:4E:F4:98:06:F3:54:27:89:63:FE:58:14:93:E5:67:1E"]
+      }
+    }]
